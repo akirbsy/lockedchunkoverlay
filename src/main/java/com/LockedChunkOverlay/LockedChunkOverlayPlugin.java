@@ -84,6 +84,8 @@ public class LockedChunkOverlayPlugin extends Plugin
 	{
 		log.info("Locked Chunk Overlay started!");
 		overlayManager.add(forbiddenTileOverlay);
+		overlayManager.add(blackoutOverlay);
+		blackoutOverlay.setState(0, false);
 	}
 
 	@Override
@@ -93,6 +95,8 @@ public class LockedChunkOverlayPlugin extends Plugin
 		lastTile = null;
 		overlayManager.remove(forbiddenTileOverlay);
 		forbiddenTileOverlay.setTiles(Collections.emptySet());
+		overlayManager.remove(blackoutOverlay);
+		blackoutOverlay.setState(0, false);
 	}
 
 private void printForbidden(String dir, WorldPoint wp)
@@ -132,9 +136,7 @@ public void onConfigChanged(ConfigChanged event)
     }
     if ("screenFade".equals(event.getKey()) && !config.screenFade())
     {
-        // Immediately remove any blackout overlay when darken screen is turned off
-        overlayManager.remove(blackoutOverlay);
-        // Also reset countdown overlay state
+		// Make overlay transparent when darken screen is turned off
         blackoutOverlay.setState(0, false);
     }
 		// Refresh when dropdown or manual CSV changes
@@ -469,12 +471,13 @@ private void addRegionTiles(Set<WorldPoint> out, int regionId, int plane)
             }
             if (config.screenFade())
             {
-                if (lastRemainingSec == -1 && remainingSec > 0)
-                {
-                    // First entry into locked region: add overlay and start faded
-                    overlayManager.add(blackoutOverlay);
-                }
+                // Update overlay alpha based on countdown
                 blackoutOverlay.setState(alpha, false);
+            }
+            else
+            {
+                // Keep overlay transparent if screenFade is disabled
+                blackoutOverlay.setState(0, false);
             }
 			if (remainingSec != lastRemainingSec)
 			{
@@ -510,9 +513,13 @@ private void addRegionTiles(Set<WorldPoint> out, int regionId, int plane)
 			{
                 if (config.screenFade())
                 {
-                    overlayManager.add(blackoutOverlay);
                     int finalAlpha = config.opaqueAfterFive() ? 255 : (int)(255 * 0.8);
                     blackoutOverlay.setState(finalAlpha, config.opaqueAfterFive());
+                }
+                else
+                {
+                    // Keep overlay transparent if screenFade is disabled
+                    blackoutOverlay.setState(0, false);
                 }
                 if (config.fadeWarningSound() && (now - lastGrueMs >= 200L))
 				{
@@ -539,8 +546,14 @@ private void addRegionTiles(Set<WorldPoint> out, int regionId, int plane)
             }
 			inLockedRegion = false;
 			lastRemainingSec = -1;
-			overlayManager.remove(blackoutOverlay);
+			// Make overlay transparent when leaving locked region
+			blackoutOverlay.setState(0, false);
 			lastGrueMs = 0L;
+		}
+		else
+		{
+			// Ensure overlay is transparent when not in locked region
+			blackoutOverlay.setState(0, false);
 		}
 	}
 
